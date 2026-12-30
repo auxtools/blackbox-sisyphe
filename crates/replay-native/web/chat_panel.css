@@ -1,0 +1,35 @@
+/* The chat panel around chat.css: the variables tgui's theme gives the game's chat styles, the
+   box sizing, headings and table cells of tgui's reset.scss, the font and line breaks of tgui's
+   ChatPanel, and the repeat badge from tgui-panel's Chat.scss. The pages that show it set the
+   root font size to tgui's 12px, which every rem here and in chat.css counts in. */
+#chat {
+	--space-unit: 1em; --border-radius-unit: 1rem; --border-thickness-unit: .5em; --transition-time-unit: 1s;
+	--space-s: calc(var(--space-unit) * .25); --space-m: calc(var(--space-unit) * .5); --space-l: calc(var(--space-unit) * .75);
+	--border-radius-medium: calc(var(--border-radius-unit) * .33);
+	--border-thickness-large: calc(var(--border-thickness-unit) * .66);
+	--border-thickness-tiny: calc(var(--border-thickness-unit) * .5 * .34);
+	--transition-time-medium: calc(var(--transition-time-unit) * .2);
+	--color-hyperlink: #69f; --color-hyperlink-visited: #96f; --adjust-hover: 10; --cursor-pointer: pointer;
+	--color-section: hsl(0, 0%, 8.3%);
+	box-sizing: border-box; overflow-y: auto; padding: 0 10px; background: var(--color-section);
+	font: 13px/1.2 Verdana, Geneva, sans-serif; color: hsl(210, 50%, 80%);
+	white-space: pre-wrap; color-scheme: dark;
+	/* a message's position: fixed (inline, or chat.css's .popup) lands inside the panel and is
+	   clipped to it, rather than over the map and its controls */
+	contain: layout paint;
+}
+#chat *, #chat *::before, #chat *::after { box-sizing: inherit; }
+#chat h1, #chat h2, #chat h3, #chat h4, #chat h5, #chat h6 { display: block; margin: 0; padding: var(--space-m) 0; }
+#chat h1 { font-size: 1.5rem; }
+#chat h2 { font-size: 1.333rem; }
+#chat h3 { font-size: 1.167rem; }
+#chat h4 { font-size: 1rem; }
+#chat td, #chat th { vertical-align: baseline; text-align: left; }
+#chat .Chat__title { margin: 10px 0 6px; padding: 0; font-size: 13px; color: #999; }
+#chat .ChatMessage { word-wrap: break-word; }
+#chat .Chat__badge {
+	display: inline-block; min-width: 0.5em; font-size: 0.7em; padding: 0.2em 0.3em; line-height: 1;
+	color: hsl(0, 0%, 100%); text-align: center; white-space: nowrap; vertical-align: middle;
+	background-color: hsl(348, 83%, 47%); border-radius: 10px;
+}
+#chat .Chat__badge::before { content: 'x'; }

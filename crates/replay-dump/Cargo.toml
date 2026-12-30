@@ -1,0 +1,14 @@
+[package]
+name = "replay-dump"
+version = "0.1.0"
+edition = "2024"
+license = "MPL-2.0"
+workspace = "../.."
+description = "Prints and checks a replay file from the replay recorder"
+
+[dependencies]
+clap = { version = "4.6", features = ["derive"] }
+replay-format = { path = "../replay-format" }
+
+[dev-dependencies]
+zstd = { version = "0.13.3", default-features = false }

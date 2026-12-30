@@ -1,0 +1,41 @@
+[package]
+name = "replay-recorder"
+version = "0.1.0"
+edition = "2024"
+license = "MPL-2.0"
+workspace = "../.."
+description = "Records what a BYOND world's map looks like every tick, for replays"
+
+[lib]
+crate-type = ["cdylib"]
+
+[build-dependencies]
+cc = "1"
+
+[dependencies]
+# obj/mob/string tables come from here, so they resolve the same way the heap
+# tools resolve them
+byond-heap = { git = "https://github.com/auxtools/byond-runtime", rev = "2ad6a88ec7878fa16bf897813004f70fc450424d" }
+byond-scan = "0.2"
+# Linked in like dmeow does, so `auxtools_init` on this library starts the
+# profiler. `default-features = false` keeps its bare `init`, `flush` and
+# `destroy` exports out of this library.
+byond-tracy = { git = "https://github.com/auxtools/byond-runtime", rev = "2ad6a88ec7878fa16bf897813004f70fc450424d", default-features = false }
+getrandom = "0.4.3"
+# the rings exist on both platforms; only Linux patches anything into them
+inline-hook = { path = "../inline-hook" }
+replay-format = { path = "../replay-format" }
+retour = { version = "=0.4.0-alpha.4", default-features = false }
+rustc-hash = "2.1.3"
+serde_json = "1"
+
+# Same rule as byond-heap: only this platform's catalog, and no plain
+# `byond-catalog` entry beside these or both catalogs come back.
+[target.'cfg(windows)'.dependencies]
+byond-catalog = { git = "https://github.com/auxtools/byond-runtime", rev = "2ad6a88ec7878fa16bf897813004f70fc450424d", default-features = false, features = ["catalog-windows"] }
+
+[target.'cfg(unix)'.dependencies]
+# checks each atom note site; the same features byond-scan already links
+iced-x86 = { version = "1", default-features = false, features = ["std", "decoder"] }
+libc = "0.2"
+byond-catalog = { git = "https://github.com/auxtools/byond-runtime", rev = "2ad6a88ec7878fa16bf897813004f70fc450424d", default-features = false, features = ["catalog-linux"] }

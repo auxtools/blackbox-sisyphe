@@ -1,0 +1,31 @@
+[package]
+name = "replay-format"
+version = "0.1.0"
+edition = "2024"
+license = "MPL-2.0"
+workspace = "../.."
+description = "The replay file the replay recorder writes: records, chunks, and a checker"
+
+[dependencies]
+chacha20poly1305 = { version = "0.11.0", default-features = false, features = ["alloc"] }
+half = { version = "2.7.1", default-features = false }
+# the replay recorder's own; the checker hashes every image id of every
+# client's list each time one is sent whole
+rustc-hash = "2.1.3"
+# saving a `State` for the native viewer's read-in cache; the recorder leaves
+# it off. `rc` for the shared appearance bodies
+serde = { version = "1", features = ["derive", "rc"], optional = true }
+sha2 = { version = "0.11.1", default-features = false }
+# same version and features as byond-tracy and dmeow-log
+zstd = { version = "0.13.3", default-features = false }
+
+# the 64-bit readers' map hasher (`FastHasher`); `no-rng` keeps it off
+# getrandom unless another crate wants that
+[target.'cfg(target_pointer_width = "64")'.dependencies]
+ahash = { version = "0.8.12", default-features = false, features = ["no-rng"] }
+
+[dev-dependencies]
+serde_json = "1"
+
+[features]
+serde = ["dep:serde"]

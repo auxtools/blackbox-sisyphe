@@ -1,0 +1,8 @@
+# A recording with its snapshots and decoded icons can pass 4 GiB.
+# Use a 64-bit host toolchain instead of the workspace's i686 target.
+[build]
+target = "host-tuple"
+
+# the browser build (build_web.ps1); Chromium and Firefox both run SIMD
+[target.wasm32-unknown-unknown]
+rustflags = ["-C", "target-feature=+simd128"]

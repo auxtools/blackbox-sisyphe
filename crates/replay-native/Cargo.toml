@@ -1,0 +1,128 @@
+[package]
+name = "replay-native"
+version = "0.1.0"
+edition = "2024"
+license = "MPL-2.0"
+description = "Plays a replay recording back in a desktop window, drawn with wgpu"
+
+[dependencies]
+# chat pictures cross to the chat page as inline PNGs
+base64 = "0.23"
+bytemuck = { version = "1.25.2", features = ["derive"] }
+clap = { version = "4.6.7", features = ["derive"] }
+dmi = "0.5"
+# persistence: the ckey key is saved between runs (desktop file, browser localStorage)
+eframe = { version = "0.37", features = ["persistence"] }
+# maptext's fallback fonts, egui's own
+epaint_default_fonts = { version = "0.37", features = ["monochrome_emoji_fonts"] }
+etagere = "0.3.0"
+# maptext's glyph rasterizer
+fontdue = "0.9"
+image = { version = "0.25", default-features = false, features = ["png"] }
+# maptext reads a system font's cmap without loading it; a stub in a browser
+memmap2 = "0.9"
+parking_lot = "0.13.0"
+postcard = { version = "1.1.3", features = ["use-std"] }
+replay-format = { path = "../replay-format" }
+replay-view = { path = "../replay-view", features = ["cache"] }
+rfd = "0.17.2"
+rustc-hash = "2"
+serde = { version = "1", features = ["derive", "rc"] }
+# the chat page's payload, and the chat pictures replay-view keeps as JSON
+serde_json = "1"
+# byte buffers through postcard as one block, not one call a byte
+serde_bytes = "0.11.19"
+# glyph outlines and hinting for maptext; the version egui already pulls in
+skrifa = "0.44"
+ttf-parser = "0.25"
+# std's Instant panics in a browser
+web-time = "1.1.0"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+pollster = "1.0.1"
+# the read-in cache's key; the same version replay-format uses
+sha2 = "0.11.1"
+# recordings and icon packs from a URL; no gzip, since a .replay is already
+# compressed and a Range request has to count the bytes on disk
+ureq = { version = "3.5.2", default-features = false, features = ["rustls"] }
+# an icon pack's URL, beside the recording's
+url = "2.5.8"
+# the read-in cache's files; the same version replay-format uses
+zstd = { version = "0.13.3", default-features = false }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.19"
+rustix = { version = "1", features = ["fs"] }
+wayland-client = { version = "0.31.15", features = ["system"] }
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }
+winit = { version = "0.30.13", default-features = false, features = ["wayland", "rwh_06"] }
+webkit2gtk = { version = "3.1", features = ["v2_40"] }
+
+[target.'cfg(windows)'.dependencies]
+# the chat panel: a WebView2 child window, the engine the game's own chat runs in
+wry = "0.58"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys = "0.3.106"
+# the picked file's web_sys::File, read in a worker rather than copied in
+rfd = { version = "0.17.2", features = ["file-handle-inner"] }
+# muxes WebCodecs H.264 chunks into a +faststart .mp4
+shiguredo_mp4 = "2026.5.0"
+# the same version as the wasm-bindgen CLI build_web.ps1 runs
+wasm-bindgen = "=0.2.130"
+wasm-bindgen-futures = "0.4.79"
+web-sys = { version = "0.3.106", features = [
+	"Blob",
+	"DedicatedWorkerGlobalScope",
+	"Document",
+	"Element",
+	"File",
+	"FileSystemDirectoryHandle",
+	"FileSystemFileHandle",
+	"FileSystemGetFileOptions",
+	"FileSystemReadWriteOptions",
+	"FileSystemSyncAccessHandle",
+	"Headers",
+	"History",
+	"HtmlCanvasElement",
+	"Location",
+	"MessageChannel",
+	"Navigator",
+	"ReadableStream",
+	"ReadableStreamDefaultReader",
+	"RequestCache",
+	"RequestInit",
+	"Response",
+	"StorageManager",
+	"Url",
+	"UrlSearchParams",
+	"MessageEvent",
+	"MessagePort",
+	"Window",
+	"Worker",
+	"WorkerGlobalScope",
+	"WorkerNavigator",
+	"WorkerOptions",
+	"WorkerType",
+	"XmlHttpRequest",
+	"XmlHttpRequestResponseType",
+	"console",
+] }
+
+[features]
+# a Windows exe that opens no console window; --still and --profile then print
+# nothing
+no-console = []
+
+[dev-dependencies]
+shiguredo_mp4 = "2026.5.0"
+
+[build-dependencies]
+# the exe's icon (icon.rc)
+embed-resource = "3.0.12"
+# hashes the reading code into the read-in cache's key
+sha2 = "0.11.1"
+
+[profile.release]
+debug = "limited"
+lto = "thin"

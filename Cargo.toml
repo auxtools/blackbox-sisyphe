@@ -1,0 +1,24 @@
+[workspace]
+resolver = "3"
+members = [
+	"crates/inline-hook",
+	"crates/replay-dump",
+	"crates/replay-format",
+	"crates/replay-recorder",
+	"crates/replay-view",
+]
+# replay-native is an x86_64 / wasm32 viewer; the rest of the workspace is i686.
+exclude = ["crates/replay-native"]
+
+[profile.release]
+debug = "full"
+# packed: one .dwp beside each .so on Linux (CI compresses it), a .pdb on
+# Windows
+split-debuginfo = "packed"
+strip = "none"
+# unwind so panics inside the recorder can be caught at the Rust boundary
+# instead of taking DreamDaemon down. a panic that reaches an `extern "C"`
+# function still aborts, by language rule.
+panic = "unwind"
+lto = "thin"
+codegen-units = 1

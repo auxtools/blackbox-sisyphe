@@ -1,0 +1,13 @@
+[package]
+name = "inline-hook"
+version = "0.1.0"
+edition = "2024"
+license = "MPL-2.0"
+workspace = "../.."
+description = "Patches one instruction in the middle of a function to write a register to a ring, for 32-bit x86"
+
+[dependencies]
+# executable memory for the stubs
+region = "3.0.2"
+retour = { version = "=0.4.0-alpha.4", default-features = false }
+thiserror = "2"

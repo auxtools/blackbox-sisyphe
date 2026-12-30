@@ -1,0 +1,7 @@
+/target/
+/crates/replay-native/target/
+/crates/replay-native/web/pkg/
+/crates/replay-recorder/dist/
+/tools/replay-viewer/pkg/
+/tools/replay-viewer/out/
+__pycache__/

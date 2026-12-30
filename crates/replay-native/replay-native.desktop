@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Replay Native
+Comment=Watch BYOND replay recordings
+Exec=replay-native %f
+Icon=replay-native
+Terminal=false
+Categories=AudioVideo;Video;Player;
+Keywords=BYOND;SS13;replay;
