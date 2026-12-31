@@ -162,7 +162,7 @@ checksum = "87a0cf66fd1eb2fb7b822cb78370d82303750809bc6ba855f3f58e517d3238db"
 [[package]]
 name = "byond-catalog"
 version = "0.1.0"
-source = "git+https://github.com/auxtools/byond-runtime?rev=2ad6a88ec7878fa16bf897813004f70fc450424d#2ad6a88ec7878fa16bf897813004f70fc450424d"
+source = "git+https://github.com/auxtools/byond-runtime?rev=77e9c711f0557e820ebc67c60e6b9d820606f069#77e9c711f0557e820ebc67c60e6b9d820606f069"
 dependencies = [
  "byond-scan",
 ]
@@ -170,7 +170,7 @@ dependencies = [
 [[package]]
 name = "byond-heap"
 version = "0.1.0"
-source = "git+https://github.com/auxtools/byond-runtime?rev=2ad6a88ec7878fa16bf897813004f70fc450424d#2ad6a88ec7878fa16bf897813004f70fc450424d"
+source = "git+https://github.com/auxtools/byond-runtime?rev=77e9c711f0557e820ebc67c60e6b9d820606f069#77e9c711f0557e820ebc67c60e6b9d820606f069"
 dependencies = [
  "byond-catalog",
  "byond-scan",
@@ -194,7 +194,7 @@ dependencies = [
 [[package]]
 name = "byond-tracy"
 version = "0.1.0"
-source = "git+https://github.com/auxtools/byond-runtime?rev=2ad6a88ec7878fa16bf897813004f70fc450424d#2ad6a88ec7878fa16bf897813004f70fc450424d"
+source = "git+https://github.com/auxtools/byond-runtime?rev=77e9c711f0557e820ebc67c60e6b9d820606f069#77e9c711f0557e820ebc67c60e6b9d820606f069"
 dependencies = [
  "auxtools",
  "byond-catalog",

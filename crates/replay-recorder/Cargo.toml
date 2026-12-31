@@ -15,12 +15,12 @@ cc = "1"
 [dependencies]
 # obj/mob/string tables come from here, so they resolve the same way the heap
 # tools resolve them
-byond-heap = { git = "https://github.com/auxtools/byond-runtime", rev = "2ad6a88ec7878fa16bf897813004f70fc450424d" }
+byond-heap = { git = "https://github.com/auxtools/byond-runtime", rev = "77e9c711f0557e820ebc67c60e6b9d820606f069" }
 byond-scan = "0.2"
 # Linked in like dmeow does, so `auxtools_init` on this library starts the
 # profiler. `default-features = false` keeps its bare `init`, `flush` and
 # `destroy` exports out of this library.
-byond-tracy = { git = "https://github.com/auxtools/byond-runtime", rev = "2ad6a88ec7878fa16bf897813004f70fc450424d", default-features = false }
+byond-tracy = { git = "https://github.com/auxtools/byond-runtime", rev = "77e9c711f0557e820ebc67c60e6b9d820606f069", default-features = false }
 getrandom = "0.4.3"
 # the rings exist on both platforms; only Linux patches anything into them
 inline-hook = { path = "../inline-hook" }
@@ -32,10 +32,10 @@ serde_json = "1"
 # Same rule as byond-heap: only this platform's catalog, and no plain
 # `byond-catalog` entry beside these or both catalogs come back.
 [target.'cfg(windows)'.dependencies]
-byond-catalog = { git = "https://github.com/auxtools/byond-runtime", rev = "2ad6a88ec7878fa16bf897813004f70fc450424d", default-features = false, features = ["catalog-windows"] }
+byond-catalog = { git = "https://github.com/auxtools/byond-runtime", rev = "77e9c711f0557e820ebc67c60e6b9d820606f069", default-features = false, features = ["catalog-windows"] }
 
 [target.'cfg(unix)'.dependencies]
 # checks each atom note site; the same features byond-scan already links
 iced-x86 = { version = "1", default-features = false, features = ["std", "decoder"] }
 libc = "0.2"
-byond-catalog = { git = "https://github.com/auxtools/byond-runtime", rev = "2ad6a88ec7878fa16bf897813004f70fc450424d", default-features = false, features = ["catalog-linux"] }
+byond-catalog = { git = "https://github.com/auxtools/byond-runtime", rev = "77e9c711f0557e820ebc67c60e6b9d820606f069", default-features = false, features = ["catalog-linux"] }
