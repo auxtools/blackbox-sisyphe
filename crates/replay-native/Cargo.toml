@@ -42,6 +42,8 @@ web-time = "1.1.0"
 pollster = "1.0.1"
 # the read-in cache's key; the same version replay-format uses
 sha2 = "0.11.1"
+# remove unfinished read-ins, including ones that outgrow the cache
+tempfile = "3.27"
 # recordings and icon packs from a URL; no gzip, since a .replay is already
 # compressed and a Range request has to count the bytes on disk
 ureq = { version = "3.5.2", default-features = false, features = ["rustls"] }

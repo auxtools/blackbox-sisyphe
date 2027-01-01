@@ -925,7 +925,7 @@ impl Thread<'_> {
 	) -> bool {
 		let err = match found {
 			Ok(Some(found)) => {
-				let folder = found.folder.clone();
+				let folder = found.folder.path.clone();
 				match self.cached(reader.clone(), found, started) {
 					Ok(()) => return true,
 					Err(err) => {
@@ -1051,7 +1051,7 @@ impl Thread<'_> {
 /// to the tick last asked for first. Returns where to send that tick.
 #[cfg(not(target_arch = "wasm32"))]
 fn load_snapshots(
-	folder: PathBuf,
+	folder: cache::Folder,
 	mut pending: Vec<(usize, SnapshotInfo)>,
 	to: Sender<ToSource>,
 ) -> Sender<u32> {

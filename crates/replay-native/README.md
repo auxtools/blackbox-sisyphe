@@ -350,9 +350,13 @@ elsewhere), and the next open of the same file loads it instead.
 - **Trust:** a file that fails to load, for any reason, deletes that
   recording's cache, and the recording is read in again. The stats panel says
   why.
-- **Size:** 10 GiB for the whole folder; past that the caches opened longest
-  ago go. `--no-cache` reads in and saves nothing, and keeps no icons from a
-  URL's icon pack either (A round with an icon pack, below).
+- **Size** defaults to 2 GiB. Choose **File → Replay cache size** to save a
+  different limit, or pass `--cache-size-mib 1536` for 1.5 GiB on this run.
+  The window, `--still` and `--timelapse` all use the saved limit.
+  At startup, after a save and when you change the limit, the viewer removes
+  the least recently opened recordings first. A read-in too large to fit on
+  its own is skipped. The separate icon cache has its own limit (below).
+  `--no-cache` leaves both caches untouched.
 
 Only a read-in that reached the end of the file is saved. A recording opened
 from a URL is found by its URL instead, under `urls\` in the same folder (From

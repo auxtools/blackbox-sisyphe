@@ -3870,6 +3870,7 @@ dependencies = [
  "sha2",
  "shiguredo_mp4",
  "skrifa",
+ "tempfile",
  "ttf-parser",
  "ureq",
  "url",

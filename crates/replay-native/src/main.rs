@@ -131,10 +131,14 @@ pub struct Args {
 	/// With --still, leaves particles out; the browser viewer draws none.
 	#[arg(long)]
 	pub no_particles: bool,
-	/// Reads the file in even when the read-in cache holds it, and saves
-	/// nothing.
+	/// Skips the replay and icon caches, leaving both untouched.
 	#[arg(long)]
 	pub no_cache: bool,
+	/// Overrides the replay cache limit for this run (default 2048 MiB).
+	/// Ignored with --no-cache.
+	#[cfg(not(target_arch = "wasm32"))]
+	#[arg(long, value_name = "MIB")]
+	pub cache_size_mib: Option<std::num::NonZeroU32>,
 	/// Draws a timelapse video into this file (ffmpeg on PATH encodes it) with
 	/// no window, from --tick to --until, and exits.
 	#[arg(long)]
@@ -214,7 +218,8 @@ fn main() {
 #[cfg(not(target_arch = "wasm32"))]
 fn main() -> Result<(), String> {
 	let args = Args::parse();
-	if (args.still.is_some() || args.timelapse.is_some())
+	let exporting = args.still.is_some() || args.timelapse.is_some();
+	if exporting
 		&& args
 			.file
 			.as_ref()
@@ -222,6 +227,9 @@ fn main() -> Result<(), String> {
 			.is_some_and(is_url)
 	{
 		return Err("--still and --timelapse take a file on disk, not a URL".to_owned());
+	}
+	if !args.no_cache && (!exporting || args.file.is_some()) {
+		cache::configure(args.cache_size_mib);
 	}
 	if let Some(out) = &args.still {
 		let file = args.file.as_deref().ok_or("--still needs a file")?;
@@ -276,4 +284,19 @@ fn main() -> Result<(), String> {
 		return Ok(());
 	}
 	app::run(args)
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+	use super::Args;
+	use clap::Parser;
+
+	#[test]
+	fn cache_size_is_an_optional_positive_number_of_mib() {
+		let args = Args::try_parse_from(["replay-native"]).unwrap();
+		assert!(args.cache_size_mib.is_none());
+		let args = Args::try_parse_from(["replay-native", "--cache-size-mib", "1536"]).unwrap();
+		assert_eq!(args.cache_size_mib.unwrap().get(), 1536);
+		assert!(Args::try_parse_from(["replay-native", "--cache-size-mib", "0"]).is_err());
+	}
 }

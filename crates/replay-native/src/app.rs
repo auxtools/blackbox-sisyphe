@@ -81,6 +81,28 @@ const BROWSE_STORAGE: &str = "replay-browse-url";
 const BROWSE_BOOKMARKS_STORAGE: &str = "replay-browse-bookmarks";
 
 #[cfg(not(target_arch = "wasm32"))]
+fn cache_size_menu(ui: &mut egui::Ui) {
+	const PRESETS: [(u32, &str); 5] = [
+		(512, "512 MiB"),
+		(1024, "1 GiB"),
+		(crate::cache::DEFAULT_MIB, "2 GiB (default)"),
+		(5 * 1024, "5 GiB"),
+		(10 * 1024, "10 GiB"),
+	];
+	let current = crate::cache::limit_mib();
+	if !PRESETS.iter().any(|&(mib, _)| mib == current) {
+		ui.label(format!("{current} MiB (this run)"));
+		ui.separator();
+	}
+	for (mib, label) in PRESETS {
+		if ui.radio(current == mib, label).clicked() {
+			crate::cache::set_limit_mib(mib);
+			ui.close();
+		}
+	}
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 pub fn run(args: Args) -> Result<(), String> {
 	let vsync = !args.no_vsync && !args.profile;
 	let icon = Arc::new(
@@ -1430,6 +1452,11 @@ impl App {
 							self.start_browse(url, None, false);
 						}
 						ui.close();
+					}
+					#[cfg(not(target_arch = "wasm32"))]
+					if self.use_cache {
+						ui.separator();
+						ui.menu_button("Replay cache size", cache_size_menu);
 					}
 				});
 			});

@@ -9,7 +9,12 @@
 //! The cache is read like any other outside file: anything that fails to load
 //! deletes that recording's cache, and the file is read in again.
 
+mod limit;
+#[cfg(test)]
+mod tests;
+
 use crate::download::Validators;
+pub use limit::{DEFAULT_MIB, configure, limit_mib, set_limit_mib};
 use replay_view::{Replay, Snapshot, SnapshotInfo};
 use serde::{Serialize, de::DeserializeOwned};
 use sha2::{Digest, Sha256};
@@ -32,12 +37,10 @@ const FORMAT: u32 = 1;
 /// replay-format's and replay-view's sources, hashed by build.rs: a cache
 /// built by other reading code holds snapshots that code built.
 const CODE: &str = env!("REPLAY_CODE_HASH");
-/// The whole cache folder; over it, the caches opened longest ago go.
-const CAP: u64 = 10 << 30;
 
 const INDEX: &str = "index.bin";
 const RESOURCES: &str = "resources.bin";
-/// The URL pointers' folder. `trim` passes it by, having no index file.
+/// The URL pointers' folder.
 const URLS: &str = "urls";
 
 /// `%LOCALAPPDATA%\replay-native\cache` on Windows, `$XDG_CACHE_HOME` or
@@ -112,7 +115,14 @@ pub struct Found {
 	pub snapshots: Vec<SnapshotInfo>,
 	pub map: (u16, u16, u16),
 	pub resources: Vec<(u32, u8, Arc<[u8]>)>,
-	pub folder: PathBuf,
+	pub folder: Folder,
+}
+
+/// Keep the index locked until the last snapshot has loaded. A smaller limit
+/// can take effect while the snapshot thread is still reading the folder.
+pub struct Folder {
+	pub path: PathBuf,
+	_index: fs::File,
 }
 
 /// The cache for `key`, or None when there is none. An error means a broken
@@ -121,8 +131,22 @@ pub fn find(key: &str) -> Result<Option<Found>, String> {
 	let Some(root) = root() else {
 		return Ok(None);
 	};
+	find_in(&root, key)
+}
+
+fn find_in(root: &Path, key: &str) -> Result<Option<Found>, String> {
 	let folder = root.join(key);
-	if !folder.join(INDEX).exists() {
+	let path = folder.join(INDEX);
+	let Ok(file) = fs::File::options()
+		.read(true)
+		.write(true)
+		.open(&path)
+		.or_else(|_| fs::File::open(&path))
+	else {
+		return Ok(None);
+	};
+	file.lock_shared().map_err(|err| err.to_string())?;
+	if !path.exists() {
 		return Ok(None);
 	}
 	let loaded = (|| {
@@ -133,10 +157,7 @@ pub fn find(key: &str) -> Result<Option<Found>, String> {
 	match loaded {
 		Ok((index, resources)) => {
 			// opened now: the size cap keeps the ones opened most recently
-			let _ = fs::File::options()
-				.append(true)
-				.open(folder.join(INDEX))
-				.and_then(|file| file.set_modified(SystemTime::now()));
+			let _ = file.set_modified(SystemTime::now());
 			Ok(Some(Found {
 				replay: index.replay,
 				snapshots: index.snapshots,
@@ -145,7 +166,10 @@ pub fn find(key: &str) -> Result<Option<Found>, String> {
 					.into_iter()
 					.map(|(id, kind, bytes)| (id, kind, bytes.into()))
 					.collect(),
-				folder,
+				folder: Folder {
+					path: folder,
+					_index: file,
+				},
 			}))
 		}
 		Err(err) => {
@@ -160,8 +184,8 @@ pub fn remove(folder: &Path) {
 }
 
 /// One snapshot of a found cache.
-pub fn load_snapshot(folder: &Path, index: usize) -> Result<Snapshot, String> {
-	read(&folder.join(snapshot_file(index)))
+pub fn load_snapshot(folder: &Folder, index: usize) -> Result<Snapshot, String> {
+	read(&folder.path.join(snapshot_file(index)))
 }
 
 /// A finished read-in to save, handed over whole so the replay thread never
@@ -221,6 +245,9 @@ fn pointer_path(root: &Path, url: &str) -> PathBuf {
 /// one the same `Last-Modified`. A host that sends neither never matches.
 pub fn url_key(url: &str, now: &Validators) -> Option<String> {
 	let pointer: UrlPointer = read(&pointer_path(&root()?, url)).ok()?;
+	if !limit::is_key(&pointer.key) {
+		return None;
+	}
 	let then = &pointer.validators;
 	let same = match (&then.etag, &now.etag) {
 		(Some(then), Some(now)) => then == now,
@@ -239,10 +266,21 @@ pub fn forget_url(url: &str, key: &str) {
 	remove(&root.join(key));
 }
 
-fn write_pointer(root: &Path, url: &str, pointer: &UrlPointer) -> Result<(), String> {
+fn write_pointer(root: &Path, save: &Save) -> Result<(), String> {
+	let Some((url, validators)) = &save.url else {
+		return Ok(());
+	};
+	// Without a validator a later open can never use this pointer.
+	if validators.etag.is_none() && validators.last_modified.is_none() {
+		return Ok(());
+	}
+	let pointer = UrlPointer {
+		key: save.key.clone(),
+		validators: validators.clone(),
+	};
 	let path = pointer_path(root, url);
 	fs::create_dir_all(path.parent().expect("under urls/")).map_err(|err| err.to_string())?;
-	fs::write(&path, encode(pointer)?).map_err(|err| format!("{}: {err}", path.display()))
+	fs::write(&path, encode(&pointer)?).map_err(|err| format!("{}: {err}", path.display()))
 }
 
 #[derive(serde::Serialize)]
@@ -284,7 +322,7 @@ pub fn open_whole<R: std::io::Read + std::io::Seek + Clone>(
 			return None;
 		}
 	};
-	let folder = found.folder.clone();
+	let folder = found.folder;
 	let loaded = (|| {
 		let mut viewer = replay_view::Viewer::from_cache(
 			source,
@@ -302,7 +340,7 @@ pub fn open_whole<R: std::io::Read + std::io::Seek + Clone>(
 		Ok(viewer) => Some(viewer),
 		Err(err) => {
 			eprintln!("the read-in cache was broken and is gone: {err}");
-			remove(&folder);
+			remove(&folder.path);
 			None
 		}
 	}
@@ -310,70 +348,64 @@ pub fn open_whole<R: std::io::Read + std::io::Seek + Clone>(
 
 pub fn write(save: &Save) -> Result<(), String> {
 	let root = root().ok_or("no cache folder: LOCALAPPDATA is not set")?;
-	if let Some((url, validators)) = &save.url {
-		// one with neither validator could never be matched
-		if validators.etag.is_some() || validators.last_modified.is_some() {
-			write_pointer(&root, url, &UrlPointer {
-				key: save.key.clone(),
-				validators: validators.clone(),
-			})?;
-		}
-	}
+	fs::create_dir_all(&root).map_err(|err| err.to_string())?;
+	let writer = limit::writer_file(&root).map_err(|err| err.to_string())?;
+	writer.lock().map_err(|err| err.to_string())?;
+	write_in(&root, save, limit::bytes())
+}
+
+fn write_in(root: &Path, save: &Save, cap: u64) -> Result<(), String> {
 	let folder = root.join(&save.key);
 	if folder.join(INDEX).exists() {
+		// A different URL can serve a recording we already have.
+		let _ = fs::File::options()
+			.write(true)
+			.open(folder.join(INDEX))
+			.and_then(|file| file.set_modified(SystemTime::now()));
+	} else if !save_files(root, &folder, save, cap)? {
 		return Ok(());
 	}
-	let temporary = root.join(format!("{}.partial", save.key));
-	let _ = fs::remove_dir_all(&temporary);
-	fs::create_dir_all(&temporary).map_err(|err| err.to_string())?;
-	let put = |name: &str, bytes: &[u8]| {
-		fs::write(temporary.join(name), bytes).map_err(|err| format!("{name}: {err}"))
+	// The round is on disk even if writing its pointer fails.
+	let pointer = write_pointer(root, save);
+	limit::trim(root, cap).map_err(|err| err.to_string())?;
+	pointer
+}
+
+/// Stop as soon as the compressed files can't fit even in an empty cache.
+/// Otherwise one large round would evict every other round, then itself.
+fn save_files(root: &Path, folder: &Path, save: &Save, cap: u64) -> Result<bool, String> {
+	let Some(mut left) = cap.checked_sub(save.index.len() as u64) else {
+		return Ok(false);
+	};
+	let temporary = tempfile::Builder::new()
+		.prefix(&save.key)
+		.suffix(".partial")
+		.rand_bytes(0)
+		.tempdir_in(root)
+		.map_err(|err| err.to_string())?;
+	let mut put = |name: &str, bytes: &[u8]| {
+		if bytes.len() as u64 > left {
+			return Ok(false);
+		}
+		left -= bytes.len() as u64;
+		fs::write(temporary.path().join(name), bytes).map_err(|err| format!("{name}: {err}"))?;
+		Ok::<_, String>(true)
 	};
 	let resources: Vec<(u32, u8, &[u8])> = save
 		.resources
 		.iter()
 		.map(|(id, kind, bytes)| (*id, *kind, &bytes[..]))
 		.collect();
-	put(RESOURCES, &encode(&resources)?)?;
+	if !put(RESOURCES, &encode(&resources)?)? {
+		return Ok(false);
+	}
 	for (index, snapshot) in save.snapshots.iter().enumerate() {
-		put(&snapshot_file(index), &encode(&**snapshot)?)?;
-	}
-	// the index last: a folder with one is complete
-	put(INDEX, &save.index)?;
-	fs::rename(&temporary, &folder).map_err(|err| err.to_string())?;
-	trim(&root);
-	Ok(())
-}
-
-fn folder_size(folder: &Path) -> u64 {
-	fs::read_dir(folder)
-		.into_iter()
-		.flatten()
-		.flatten()
-		.filter_map(|entry| entry.metadata().ok())
-		.map(|meta| meta.len())
-		.sum()
-}
-
-/// Deletes the caches opened longest ago until the folder fits its cap.
-fn trim(root: &Path) {
-	let mut caches: Vec<(SystemTime, u64, PathBuf)> = fs::read_dir(root)
-		.into_iter()
-		.flatten()
-		.flatten()
-		.map(|entry| entry.path())
-		.filter_map(|path| {
-			let opened = fs::metadata(path.join(INDEX)).ok()?.modified().ok()?;
-			Some((opened, folder_size(&path), path))
-		})
-		.collect();
-	let mut total: u64 = caches.iter().map(|(_, size, _)| size).sum();
-	caches.sort();
-	for (_, size, path) in caches {
-		if total <= CAP {
-			break;
+		if !put(&snapshot_file(index), &encode(&**snapshot)?)? {
+			return Ok(false);
 		}
-		remove(&path);
-		total -= size;
 	}
+	fs::write(temporary.path().join(INDEX), &save.index).map_err(|err| err.to_string())?;
+	fs::rename(temporary.path(), folder).map_err(|err| err.to_string())?;
+	let _ = temporary.keep();
+	Ok(true)
 }
